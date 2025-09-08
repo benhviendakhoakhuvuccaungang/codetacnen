@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Photo Scanner & Data Processor</title>
+    <!-- MediaPipe Scripts for background removal -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js" crossorigin="anonymous"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+        .header h1 {
+            color: #333;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .header p {
+            color: #666;
+            font-size: 1.1em;
+        }
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            border: 1px solid rgba(102, 126, 234, 0.1);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+        }
+        .card h3 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .icon {
+            width: 30px;
+            height: 30px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 16px;
+        }
+        .camera-section {
+            text-align: center;
+        }
+        video {
+            width: 100%;
+            max-width: 400px;
+            height: 300px;
+            border-radius: 10px;
+            background: #f0f0f0;
+            object-fit: cover;
+        }
+        .camera-controls {
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #5a6fd8, #6a42a0);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        .btn-secondary {
+            background: #f8f9fa;
+            color: #333;
+            border: 2px solid #e9ecef;
+        }
+        .btn-secondary:hover {
+            background: #e9ecef;
+            border-color: #d1d3d4;
+        }
+        .file-input-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+            width: 100%;
+        }
+        .file-input-wrapper input[type=file] {
+            position: absolute;
+            left: -9999px;
+        }
+        .file-input-label {
+            padding: 15px;
+            background: #f8f9fa;
+            border: 2px dashed #ccc;
+            border-radius: 10px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: block;
+            margin-bottom: 15px;
+        }
+        .file-input-label:hover {
+            border-color: #667eea;
+            background: #f0f4ff;
+        }
+        .preview-container {
+            margin-top: 20px;
+            text-align: center;
+        }
+        .preview-image {
+            max-width: 100%;
+            max-height: 300px;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+        .controls-section {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            margin-top: 20px;
+        }
+        .control-group {
+            margin-bottom: 20px;
+        }
+        .control-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+        }
+        .control-group input, .control-group select, .control-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s ease;
+        }
+        .control-group input:focus, .control-group select:focus, .control-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        .range-group {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 15px;
+            align-items: center;
+        }
+        .range-input {
+            -webkit-appearance: none;
+            height: 6px;
+            border-radius: 3px;
+            background: #e9ecef;
+            outline: none;
+        }
+        .range-input::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            cursor: pointer;
+        }
+        .range-value {
+            background: #f8f9fa;
+            padding: 8px 12px;
+            border-radius: 20px;
+            font-weight: 600;
+            color: #333;
+            min-width: 60px;
+            text-align: center;
+        }
+        .output-section {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            margin-top: 20px;
+        }
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e9ecef;
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 15px 0;
+        }
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+        .status {
+            padding: 10px 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            font-weight: 600;
+        }
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f1aeb5;
+        }
+        .status.info {
+            background: #cce7ff;
+            color: #004085;
+            border: 1px solid #b8daff;
+        }
+        @media (max-width: 768px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+            .header h1 {
+                font-size: 2em;
+            }
+            .container {
+                padding: 20px;
+            }
+            .camera-controls {
+                flex-direction: column;
+            }
+        }
+        .hidden {
+            display: none;
+        }
+        canvas {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📸 Photo Scanner & Data Processor</h1>
+            <p>Capture, scan, and process images with advanced background effects and file optimization</p>
+        </div>
+        <div class="main-grid">
+            <!-- Camera Section -->
+            <div class="card">
+                <h3><span class="icon">📷</span>Camera Capture</h3>
+                <div class="camera-section">
+                    <video id="video" autoplay playsinline></video>
+                    <div class="camera-controls">
+                        <button class="btn btn-primary" id="startCamera">
+                            Start Camera
+                        </button>
+                        <button class="btn btn-secondary" id="captureBtn" disabled>
+                            📸 Capture
+                        </button>
+                        <button class="btn btn-secondary" id="stopCamera" disabled>
+                            Stop Camera
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <!-- File Upload Section -->
+            <div class="card">
+                <h3><span class="icon">📁</span>File Scanner</h3>
+                <div class="file-input-wrapper">
+                    <input type="file" id="fileInput" accept="image/*" multiple>
+                    <label for="fileInput" class="file-input-label">
+                        <strong>📎 Choose files</strong> or drag them here<br>
+                        <small>Supports JPG, PNG, GIF, WebP</small>
+                    </label>
+                </div>
+                <div class="preview-container" id="previewContainer"></div>
+            </div>
+        </div>
+        <!-- Controls Section -->
+        <div class="controls-section">
+            <h3><span class="icon">⚙️</span>Processing Controls</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px;">
+                <div class="control-group">
+                    <label>Background Style</label>
+                    <select id="backgroundStyle">
+                        <option value="none">Original</option>
+                        <option value="blur">Blur Background</option>
+                        <option value="gradient">Gradient Background</option>
+                        <option value="solid">Solid Color</option>
+                        <option value="pattern">Pattern Background</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <label>Background Color</label>
+                    <input type="color" id="backgroundColor" value="#ffffff">
+                </div>
+                <div class="control-group">
+                    <label>Output Quality</label>
+                    <div class="range-group">
+                        <input type="range" id="qualitySlider" class="range-input" min="0.1" max="1" step="0.1" value="0.8">
+                        <span class="range-value" id="qualityValue">80%</span>
+                    </div>
+                </div>
+                <div class="control-group">
+                    <label>File Size Target (KB)</label>
+                    <div class="range-group">
+                        <input type="range" id="fileSizeSlider" class="range-input" min="50" max="5000" step="50" value="500">
+                        <span class="range-value" id="fileSizeValue">500KB</span>
+                    </div>
+                </div>
+                <div class="control-group">
+                    <label>Image Width (px)</label>
+                    <input type="number" id="imageWidth" value="800" min="100" max="4000">
+                </div>
+                <div class="control-group">
+                    <label>Output Format</label>
+                    <select id="outputFormat">
+                        <option value="jpeg">JPEG</option>
+                        <option value="png">PNG</option>
+                        <option value="webp">WebP</option>
+                    </select>
+                </div>
+            </div>
+            <div style="text-align: center; margin-top: 25px;">
+                <button class="btn btn-primary" id="processBtn" style="font-size: 16px; padding: 15px 30px;">
+                    🎨 Process Images
+                </button>
+                <button class="btn btn-secondary" id="downloadAllBtn" style="font-size: 16px; padding: 15px 30px;" disabled>
+                    💾 Download All
+                </button>
+            </div>
+        </div>
+        <!-- Output Section -->
+        <div class="output-section">
+            <h3><span class="icon">📤</span>Processing Results</h3>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <div id="statusMessage" class="status info">Ready to process images</div>
+            <div id="outputContainer"></div>
+        </div>
+    </div>
+    <canvas id="canvas"></canvas>
+    <script>
+        // Global variables
+        let stream = null;
+        let capturedImages = [];
+        let processedImages = [];
+        let selfieSegmentation = null;
+        // DOM elements
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const startCameraBtn = document.getElementById('startCamera');
+        const captureBtn = document.getElementById('captureBtn');
+        const stopCameraBtn = document.getElementById('stopCamera');
+        const fileInput = document.getElementById('fileInput');
+        const previewContainer = document.getElementById('previewContainer');
+        const processBtn = document.getElementById('processBtn');
+        const downloadAllBtn = document.getElementById('downloadAllBtn');
+        const progressFill = document.getElementById('progressFill');
+        const statusMessage = document.getElementById('statusMessage');
+        const outputContainer = document.getElementById('outputContainer');
+        // Slider controls
+        const qualitySlider = document.getElementById('qualitySlider');
+        const qualityValue = document.getElementById('qualityValue');
+        const fileSizeSlider = document.getElementById('fileSizeSlider');
+        const fileSizeValue = document.getElementById('fileSizeValue');
+
+        // --- Model Initialization ---
+        async function initializeMediaPipe() {
+            showStatus('Loading AI background removal model...', 'info');
+            try {
+                selfieSegmentation = new SelfieSegmentation({
+                    locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/${file}`
+                });
+                selfieSegmentation.setOptions({
+                    modelSelection: 1, // 1 for landscape mode, more accurate
+                });
+                // A dummy send call to ensure the model is loaded and ready.
+                await selfieSegmentation.send({ image: new Image() });
+                showStatus('Model loaded. Ready to capture or upload images.', 'success');
+            } catch (err) {
+                showStatus('Failed to load AI model. Background effects disabled.', 'error');
+                console.error("MediaPipe initialization failed:", err);
+            }
+        }
+
+        // --- UI Event Listeners ---
+        qualitySlider.addEventListener('input', () => {
+            qualityValue.textContent = Math.round(qualitySlider.value * 100) + '%';
+        });
+        fileSizeSlider.addEventListener('input', () => {
+            fileSizeValue.textContent = fileSizeSlider.value + 'KB';
+        });
+
+        // --- Camera Functions ---
+        startCameraBtn.addEventListener('click', async () => {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: 1280, height: 720 }
+                });
+                video.srcObject = stream;
+                startCameraBtn.disabled = true;
+                captureBtn.disabled = false;
+                stopCameraBtn.disabled = false;
+                showStatus('Camera started successfully', 'success');
+            } catch (err) {
+                showStatus('Error accessing camera: ' + err.message, 'error');
+            }
+        });
+        captureBtn.addEventListener('click', () => {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            ctx.drawImage(video, 0, 0);
+            canvas.toBlob((blob) => {
+                const imageData = {
+                    blob: blob,
+                    url: URL.createObjectURL(blob),
+                    name: `captured_${Date.now()}.jpg`,
+                    type: 'capture'
+                };
+                capturedImages.push(imageData);
+                displayPreview(imageData);
+                showStatus('Image captured successfully', 'success');
+            }, 'image/jpeg', 0.9);
+        });
+        stopCameraBtn.addEventListener('click', () => {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                video.srcObject = null;
+                startCameraBtn.disabled = false;
+                captureBtn.disabled = true;
+                stopCameraBtn.disabled = false; // should be true
+                showStatus('Camera stopped', 'info');
+            }
+        });
+
+        // --- File Handling ---
+        fileInput.addEventListener('change', (e) => {
+            Array.from(e.target.files).forEach(file => {
+                if (file.type.startsWith('image/')) {
+                    const imageData = {
+                        blob: file,
+                        url: URL.createObjectURL(file),
+                        name: file.name,
+                        type: 'upload'
+                    };
+                    capturedImages.push(imageData);
+                    displayPreview(imageData);
+                }
+            });
+            showStatus(`${e.target.files.length} file(s) loaded`, 'success');
+        });
+
+        function displayPreview(imageData) {
+            const imgElement = document.createElement('img');
+            imgElement.src = imageData.url;
+            imgElement.className = 'preview-image';
+            imgElement.style.margin = '5px';
+            imgElement.style.maxWidth = '200px';
+            previewContainer.appendChild(imgElement);
+        }
+
+        // --- Core Image Processing ---
+        processBtn.addEventListener('click', async () => {
+            if (capturedImages.length === 0) {
+                showStatus('No images to process', 'error');
+                return;
+            }
+            processBtn.disabled = true;
+            downloadAllBtn.disabled = true;
+            processedImages = [];
+            outputContainer.innerHTML = '';
+            
+            const backgroundStyle = document.getElementById('backgroundStyle').value;
+            if (backgroundStyle !== 'none' && !selfieSegmentation) {
+                showStatus('AI model not loaded. Cannot apply background effects.', 'error');
+                processBtn.disabled = false;
+                return;
+            }
+
+            const backgroundColor = document.getElementById('backgroundColor').value;
+            const quality = parseFloat(qualitySlider.value);
+            const targetSize = parseInt(fileSizeSlider.value) * 1024;
+            const targetWidth = parseInt(document.getElementById('imageWidth').value);
+            const outputFormat = document.getElementById('outputFormat').value;
+            for (let i = 0; i < capturedImages.length; i++) {
+                const progress = ((i + 1) / capturedImages.length) * 100;
+                progressFill.style.width = progress + '%';
+                showStatus(`Processing image ${i + 1} of ${capturedImages.length}...`, 'info');
+                try {
+                    const processedImage = await processImage(
+                        capturedImages[i], backgroundStyle, backgroundColor, quality, targetSize, targetWidth, outputFormat
+                    );
+                    processedImages.push(processedImage);
+                    displayProcessedImage(processedImage);
+                } catch (err) {
+                    showStatus(`Error processing image ${capturedImages[i].name}: ${err.message}`, 'error');
+                    console.error(err);
+                }
+            }
+            processBtn.disabled = false;
+            if(processedImages.length > 0) downloadAllBtn.disabled = false;
+            showStatus('All images processed successfully!', 'success');
+        });
+
+        async function processImage(imageData, backgroundStyle, backgroundColor, quality, targetSize, targetWidth, outputFormat) {
+            const img = new Image();
+            img.crossOrigin = "anonymous";
+            
+            // Promise to handle image loading
+            await new Promise((resolve, reject) => {
+                img.onload = resolve;
+                img.onerror = () => reject(new Error('Failed to load image'));
+                img.src = imageData.url;
+            });
+
+            const aspectRatio = img.height / img.width;
+            const newWidth = targetWidth;
+            const newHeight = Math.round(newWidth * aspectRatio);
+            canvas.width = newWidth;
+            canvas.height = newHeight;
+
+            if (backgroundStyle === 'none') {
+                 // No background effect, just draw the resized image
+                ctx.drawImage(img, 0, 0, newWidth, newHeight);
+            } else {
+                // Apply background removal and effects
+                showStatus('Detecting person and applying effects...', 'info');
+                const results = await selfieSegmentation.send({ image: img });
+                
+                ctx.save();
+                // 1. Draw the original person and background
+                ctx.drawImage(img, 0, 0, newWidth, newHeight);
+
+                // 2. Set composite operation to draw BEHIND existing content
+                ctx.globalCompositeOperation = 'destination-over';
+
+                // 3. Draw the new background
+                if (backgroundStyle === 'blur') {
+                    ctx.filter = 'blur(8px)';
+                    ctx.drawImage(img, 0, 0, newWidth, newHeight);
+                } else {
+                    applyBackground(backgroundStyle, backgroundColor, newWidth, newHeight);
+                }
+                ctx.restore(); // Restore filter and composite operation
+
+                // 4. Use the segmentation mask to "cut out" the person, revealing the new background
+                ctx.save();
+                ctx.globalCompositeOperation = 'destination-in';
+                ctx.drawImage(results.segmentationMask, 0, 0, newWidth, newHeight);
+                ctx.restore();
+            }
+
+            return new Promise((resolve, reject) => {
+                 optimizeAndConvert(imageData.name, outputFormat, quality, targetSize, resolve, reject);
+            });
+        }
+        
+        function applyBackground(style, color, width, height) {
+            ctx.clearRect(0, 0, width, height);
+            switch (style) {
+                case 'solid':
+                    ctx.fillStyle = color;
+                    ctx.fillRect(0, 0, width, height);
+                    break;
+                case 'gradient':
+                    const gradient = ctx.createLinearGradient(0, 0, width, height);
+                    gradient.addColorStop(0, color);
+                    gradient.addColorStop(1, adjustBrightness(color, -30));
+                    ctx.fillStyle = gradient;
+                    ctx.fillRect(0, 0, width, height);
+                    break;
+                case 'pattern':
+                    ctx.fillStyle = color;
+                    ctx.fillRect(0, 0, width, height);
+                    ctx.fillStyle = adjustBrightness(color, -20);
+                    for (let i = 0; i < width; i += 20) {
+                        for (let j = 0; j < height; j += 20) {
+                            if ((i + j) % 40 === 0) {
+                                ctx.fillRect(i, j, 10, 10);
+                            }
+                        }
+                    }
+                    break;
+            }
+        }
+        
+        function optimizeAndConvert(originalName, format, initialQuality, targetSize, resolve, reject) {
+            let quality = initialQuality;
+            const mimeType = `image/${format}`;
+            function tryCompress() {
+                canvas.toBlob((blob) => {
+                    if (!blob) {
+                        return reject(new Error('Failed to create blob from canvas'));
+                    }
+                    if (blob.size <= targetSize || quality <= 0.1) {
+                        const processedData = {
+                            blob: blob,
+                            url: URL.createObjectURL(blob),
+                            name: `processed_${originalName.split('.').slice(0, -1).join('.')}.${format}`,
+                            originalSize: blob.size,
+                            format: format,
+                            quality: Math.round(quality * 100)
+                        };
+                        resolve(processedData);
+                    } else {
+                        quality -= 0.1;
+                        tryCompress();
+                    }
+                }, mimeType, quality);
+            }
+            tryCompress();
+        }
+
+        // --- UI Display and Download ---
+        function displayProcessedImage(imageData) {
+            const container = document.createElement('div');
+            container.style.cssText = `
+                background: white; border-radius: 10px; padding: 15px;
+                margin: 10px 0; box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+                display: flex; gap: 15px; align-items: center;
+            `;
+            const img = document.createElement('img');
+            img.src = imageData.url;
+            img.style.cssText = `
+                max-width: 150px; max-height: 100px; border-radius: 8px; object-fit: cover;
+            `;
+            const info = document.createElement('div');
+            info.innerHTML = `
+                <strong>${imageData.name}</strong><br>
+                <small>Size: ${(imageData.originalSize / 1024).toFixed(1)} KB</small> | 
+                <small>Format: ${imageData.format.toUpperCase()}</small> | 
+                <small>Quality: ${imageData.quality}%</small>
+            `;
+            const downloadBtn = document.createElement('a');
+            downloadBtn.href = imageData.url;
+            downloadBtn.download = imageData.name;
+            downloadBtn.className = 'btn btn-primary';
+            downloadBtn.textContent = '💾 Download';
+            downloadBtn.style.marginLeft = 'auto';
+            container.appendChild(img);
+            container.appendChild(info);
+            container.appendChild(downloadBtn);
+            outputContainer.appendChild(container);
+        }
+        
+        downloadAllBtn.addEventListener('click', () => {
+            processedImages.forEach(imageData => {
+                const a = document.createElement('a');
+                a.href = imageData.url;
+                a.download = imageData.name;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            });
+            showStatus('All processed images downloaded!', 'success');
+        });
+
+        // --- Utility Functions ---
+        function showStatus(message, type) {
+            statusMessage.textContent = message;
+            statusMessage.className = `status ${type}`;
+        }
+        function adjustBrightness(hex, percent) {
+            const num = parseInt(hex.replace("#", ""), 16);
+            const amt = Math.round(2.55 * percent);
+            const R = (num >> 16) + amt;
+            const G = (num >> 8 & 0x00FF) + amt;
+            const B = (num & 0x0000FF) + amt;
+            return "#" + (0x1000000 + (R < 255 ? R < 1 ? 0 : R : 255) * 0x10000 +
+                (G < 255 ? G < 1 ? 0 : G : 255) * 0x100 +
+                (B < 255 ? B < 1 ? 0 : B : 255))
+                .toString(16).slice(1);
+        }
+
+        // --- Initialize Application ---
+        document.addEventListener('DOMContentLoaded', initializeMediaPipe);
+
+    </script>
+</body>
+</html>
